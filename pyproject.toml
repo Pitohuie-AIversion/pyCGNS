@@ -8,7 +8,7 @@ requires = [
 
 [project]
 name = "pyCGNS"
-version = "6.3.1"
+version = "6.3.6"
 description = "pyCGNS - Python package for CGNS (CFD General Notation System)"
 authors = [
     {name = "Marc Poinot et al.", email = "marc.poinot@safrangroup.com"},
@@ -66,9 +66,6 @@ test = ['unittest']
 "cg_list"  = "CGNS.APP.tools.cg_list:main"
 "cg_scan"  = "CGNS.APP.tools.cg_scan:main"
 "cg_scatter"  = "CGNS.APP.tools.cg_scatter:main"
-
-[project.gui-scripts]
-"cg_look"  = "CGNS.NAV.tools.cg_look:main"
 
 
 [tool.setuptools]
