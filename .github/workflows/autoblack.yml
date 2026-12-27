@@ -26,6 +26,6 @@ jobs:
           git config --global user.email 'pycgns@users.noreply.github.com'
           git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$GITHUB_REPOSITORY
           git checkout -B "$GITHUB_HEAD_REF"
-          git commit -am "fixup: Format Python code with Black"
-          git push
-
+          git add -A
+          git commit -m "fixup: Format Python code with Black"
+          git push origin HEAD:"$GITHUB_HEAD_REF"
