@@ -1,46 +1,29 @@
-# GitHub Action that uses Black to reformat Python files changed in an incoming pull request.
 name: autoblack
 on: [pull_request]
+
 permissions:
-  contents: write
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v6
+          persist-credentials: false
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install Black
-        run: pip install black
-      - name: Select changed Python files
-        id: changed
+        run: python -I -m pip install black
+      - name: Check Python files changed by this PR
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git diff --name-only --diff-filter=ACMRT \
-            "${{ github.event.pull_request.base.sha }}" \
-            "${{ github.event.pull_request.head.sha }}" -- '*.py' > changed-python.txt
-          if [ -s changed-python.txt ]; then
-            echo "has_files=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_files=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Run black --check on changed files
-        id: format_check
-        if: steps.changed.outputs.has_files == 'true'
-        shell: bash
-        run: xargs black --check < changed-python.txt
-      - name: Format changed files and update same-repository PR
-        if: steps.format_check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
-        shell: bash
-        run: |
-          xargs black < changed-python.txt
-          git config user.name 'autoblack'
-          git config user.email 'pycgns@users.noreply.github.com'
-          git checkout -B "$GITHUB_HEAD_REF"
-          git add -A
-          git commit -m "fixup: Format changed Python files with Black"
-          git push origin HEAD:"$GITHUB_HEAD_REF"
+          # Compare against the merge base so unrelated changes on the base stay out.
+          git diff --no-renames --name-only -z --diff-filter=AMT \
+            "$BASE_SHA...HEAD" -- '*.py' '*.pyi' |
+            xargs -0 -r python -I -m black --check --
