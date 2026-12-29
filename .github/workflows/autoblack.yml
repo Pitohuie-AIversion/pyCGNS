@@ -1,31 +1,46 @@
-# GitHub Action that uses Black to reformat the Python code in an incoming pull request.
-# If all Python code in the pull request is compliant with Black then this Action does nothing.
-# Othewrwise, Black is run and its changes are committed back to the incoming pull request.
-
+# GitHub Action that uses Black to reformat Python files changed in an incoming pull request.
 name: autoblack
 on: [pull_request]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Set up Python 3.12
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install Black
         run: pip install black
-      - name: Run black --check .
-        id: format_check
-        run: black --check .
-      - name: If needed, commit black changes to the pull request
-        if: failure() && steps.format_check.outcome == 'failure'
+      - name: Select changed Python files
+        id: changed
+        shell: bash
         run: |
-          black .
-          git config --global user.name 'autoblack'
-          git config --global user.email 'pycgns@users.noreply.github.com'
-          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$GITHUB_REPOSITORY
+          git diff --name-only --diff-filter=ACMRT \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}" -- '*.py' > changed-python.txt
+          if [ -s changed-python.txt ]; then
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run black --check on changed files
+        id: format_check
+        if: steps.changed.outputs.has_files == 'true'
+        shell: bash
+        run: xargs black --check < changed-python.txt
+      - name: Format changed files and update same-repository PR
+        if: steps.format_check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          xargs black < changed-python.txt
+          git config user.name 'autoblack'
+          git config user.email 'pycgns@users.noreply.github.com'
           git checkout -B "$GITHUB_HEAD_REF"
           git add -A
-          git commit -m "fixup: Format Python code with Black"
+          git commit -m "fixup: Format changed Python files with Black"
           git push origin HEAD:"$GITHUB_HEAD_REF"
